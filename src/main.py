@@ -50,6 +50,10 @@ def parse_args():
     )
     parser.add_argument("--seg-split-components", action="store_true", default=True, help="Split segments into atlas/occp/geom/attr streams")
     parser.add_argument("--no-seg-split-components", dest="seg_split_components", action="store_false", help="Do not split segments into components")
+    parser.add_argument("--dedupe-identical-representations", action="store_true", default=False,
+                        help="Collapse per-component Representations with byte-identical payloads. "
+                             "Shrinks the MPD, but makes a quality index mean different operating "
+                             "points in different components; unsafe for per-component adaptation.")
     parser.add_argument(
         "--encoding-parallelism",
         type=int,
@@ -473,6 +477,7 @@ def main():
             segment_duration_ms=segment_duration_ms,
             media_presentation_duration_ms=total_duration_ms,
             base_url=base_url_rel + "/",
+            dedupe_identical_representations=args.dedupe_identical_representations,
         )
 
         mpd_builder.build_from_source(

@@ -25,6 +25,7 @@ class V3CMPDBuilder:
         segment_duration_ms=1000,
         media_presentation_duration_ms: Optional[int] = None,
         base_url: Optional[str] = None,
+        dedupe_identical_representations: bool = False,
     ):
         mpd_attrib = {
             "type": mpd_type,
@@ -51,6 +52,7 @@ class V3CMPDBuilder:
         )
         self._mpd_base_dir = None
         self._base_url = base_url
+        self._dedupe_identical_representations = dedupe_identical_representations
 
     # =========================
     # PUBLIC METHOD
@@ -165,7 +167,18 @@ class V3CMPDBuilder:
                 period, tile_id, tile_label, "atlas", atlas_rep, note="shared across qualities"
             )
             for comp in ("geom", "occp", "attr"):
-                comp_reps = self._dedupe_reps_by_component(comp, reps_sorted)
+                # By default emit one Representation per quality level for every
+                # component, so a single quality index refers to the same
+                # operating point across geom/occp/attr. Deduplication is
+                # opt-in: it drops byte-identical payloads, which shortens a
+                # component's ladder whenever its QP is held constant across
+                # several quality points (typically occupancy) and thereby
+                # misaligns the indices between components.
+                comp_reps = (
+                    self._dedupe_reps_by_component(comp, reps_sorted)
+                    if self._dedupe_identical_representations
+                    else reps_sorted
+                )
                 adaptation_ids[comp] = self._build_component_adaptation(
                     period, tile_id, tile_label, comp, comp_reps, quality_note=True
                 )
@@ -430,6 +443,12 @@ class V3CMPDBuilder:
         """
         Drop duplicate representations for a given component when they resolve to identical
         segment/init payloads. Keeps the first occurrence to preserve ordering.
+
+        Only used when ``dedupe_identical_representations=True``. Note that this
+        makes a component's Representation count depend on its encoding
+        parameters, so quality index *k* is no longer guaranteed to mean the
+        same thing across geom/occp/attr. Enable it only for single-component
+        playback, never for per-component rate adaptation.
         """
         seen = set()
         unique: List[Dict] = []
